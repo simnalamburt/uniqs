@@ -1,0 +1,10 @@
+# The stubs cover imports observed in uniqs debug and release builds with Rust 1.101.
+# Recheck them after toolchain or dependency updates. -Z skips host library paths.
+
+[env]
+# Just to disable missing xcrun warnings
+SDKROOT = { value = ".cargo/darwin", relative = true }
+
+[target.'cfg(target_os = "macos")']
+linker = "rust-lld"
+rustflags = ["-Clink-arg=-Z", "-Lnative=.cargo/darwin"]

@@ -1,0 +1,38 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ x86_64-macos, arm64-macos ]
+install-name: '/usr/lib/libSystem.B.dylib'
+exports:
+  - targets: [ x86_64-macos, arm64-macos ]
+    symbols: [ _CCRandomGenerateBytes, __NSGetArgc, __NSGetArgv, __NSGetEnviron,
+               __Unwind_Backtrace, __Unwind_DeleteException, __Unwind_GetDataRelBase,
+               __Unwind_GetIP, __Unwind_GetIPInfo, __Unwind_GetLanguageSpecificData,
+               __Unwind_GetRegionStart, __Unwind_GetTextRelBase,
+               __Unwind_RaiseException, __Unwind_Resume, __Unwind_SetGR, __Unwind_SetIP,
+               ___error, __dyld_get_image_header, __dyld_get_image_name,
+               __dyld_get_image_vmaddr_slide, __dyld_image_count, __exit, __tlv_atexit,
+               __tlv_bootstrap, _abort, _calloc, _chdir, _chroot, _clock_gettime,
+               _closedir, _dirfd, _dispatch_release, _dispatch_semaphore_create,
+               _dispatch_semaphore_signal, _dispatch_semaphore_wait, _dlsym, _dup,
+               _dup2, _execvp, _exit, _fcntl, _fork, _free, _getcwd, _getenv, _ioctl,
+               _isatty, _lseek, _malloc, _memcmp, _memcpy, _memmove, _memset, _mmap,
+               _mprotect, _munmap, _open, _pause, _pipe, _poll, _posix_memalign,
+               _posix_spawn_file_actions_adddup2, _posix_spawn_file_actions_destroy,
+               _posix_spawn_file_actions_init, _posix_spawnattr_destroy,
+               _posix_spawnattr_init, _posix_spawnattr_setflags,
+               _posix_spawnattr_setpgroup, _posix_spawnattr_setsigdefault,
+               _posix_spawnp, _pthread_get_stackaddr_np, _pthread_get_stacksize_np,
+               _pthread_mutex_destroy, _pthread_mutex_init, _pthread_mutex_lock,
+               _pthread_mutex_trylock, _pthread_mutex_unlock,
+               _pthread_mutexattr_destroy, _pthread_mutexattr_init,
+               _pthread_mutexattr_settype, _pthread_self, _pthread_setname_np,
+               _pthread_threadid_np, _read, _readv, _realloc, _setgid, _setgroups,
+               _setpgid, _setsid, _setuid, _sigaction, _sigaddset, _sigaltstack,
+               _sigemptyset, _signal, _strerror_r, _strlen, _sysconf, _waitpid, _write,
+               _writev, dyld_stub_binder ]
+  - targets: [ x86_64-macos ]
+    symbols: [ ___bzero, _close$NOCANCEL, _fstat$INODE64, _opendir$INODE64,
+               _readdir$INODE64 ]
+  - targets: [ arm64-macos ]
+    symbols: [ _bzero, _close, _fstat, _opendir, _readdir ]
+...
