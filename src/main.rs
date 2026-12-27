@@ -1,3 +1,5 @@
+//! uniq(1) alternative with streaming support
+
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, IsTerminal, Result, Write, stdin, stdout};
