@@ -1,9 +1,9 @@
 use std::collections::HashMap;
 use std::fs::File;
-use std::io::{stdin, stdout, BufRead, BufReader, IsTerminal, Result, Write};
+use std::io::{BufRead, BufReader, IsTerminal, Result, Write, stdin, stdout};
 
-use clap::{builder::ValueHint, CommandFactory, Parser, Subcommand};
-use clap_complete::{generate, Shell};
+use clap::{CommandFactory, Parser, Subcommand, builder::ValueHint};
+use clap_complete::{Shell, generate};
 use indexmap::IndexMap;
 
 /// uniq(1) alternative with streaming support
@@ -92,10 +92,10 @@ fn count_interactive(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<
     use std::time::{Duration, Instant};
 
     use crossterm::{
+        QueueableCommand,
         cursor::MoveTo,
         style::Print,
-        terminal::{size, DisableLineWrap, EnterAlternateScreen, LeaveAlternateScreen},
-        QueueableCommand,
+        terminal::{DisableLineWrap, EnterAlternateScreen, LeaveAlternateScreen, size},
     };
 
     output.queue(EnterAlternateScreen)?.queue(DisableLineWrap)?;
