@@ -35,6 +35,14 @@ Using Cargo:
 cargo install uniqs
 ```
 
+### Cross-compilation
+Since this is a pure Rust project, it can be cross-compiled without installing a
+separate toolchain.
+```bash
+rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl
+cargo build -r --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
+```
+
 &nbsp;
 
 --------
