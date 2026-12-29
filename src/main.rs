@@ -166,7 +166,7 @@ fn count_interactive(input: &mut dyn BufRead, output: impl Write + Send + 'stati
 fn render_counts(
     input: &mut dyn BufRead,
     terminal: &Mutex<impl Write>,
-) -> Result<IndexMap<String, i32>> {
+) -> Result<IndexMap<String, u64>> {
     use std::time::{Duration, Instant};
 
     use crossterm::{
@@ -213,13 +213,13 @@ fn render_counts(
             }
             let visible = map.len().min(usize::from(dimensions.1));
             for (row, (key, count)) in map.iter().take(visible).enumerate() {
-                output
-                    .queue(MoveTo(0, row as u16))?
-                    .queue(Print(if row >= rendered_rows {
+                output.queue(MoveTo(0, row as u16))?.queue(Print(
+                    if row >= rendered_rows || *count >= 10_000_000 {
                         format!("{count:>7} {key}")
                     } else {
                         format!("{count:>7}")
-                    }))?;
+                    },
+                ))?;
             }
 
             last_rendered_time = now;
