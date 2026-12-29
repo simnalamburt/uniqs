@@ -44,3 +44,24 @@ fn truncate_distinct_output() {
     );
     assert_eq!(fs::read(output).unwrap(), b"a\nb\n");
 }
+
+#[test]
+fn exit_quietly_when_the_reader_closes_the_pipe() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    for args in [vec![], vec!["-c"]] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_uniqs"))
+            .args(args)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        drop(child.stdout.take());
+        child.stdin.take().unwrap().write_all(b"a\n").unwrap();
+        let result = child.wait_with_output().unwrap();
+        assert!(result.status.success());
+        assert!(result.stderr.is_empty());
+    }
+}

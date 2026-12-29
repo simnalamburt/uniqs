@@ -45,14 +45,23 @@ enum Commands {
 }
 
 fn main() -> Result<()> {
+    match run() {
+        Err(err) if err.kind() == std::io::ErrorKind::BrokenPipe => Ok(()),
+        result => result,
+    }
+}
+
+fn run() -> Result<()> {
     let args = Args::parse();
 
     // Handle shell completion
     if let Some(Commands::Completion { shell }) = args.command {
         let mut cmd = Args::command();
         let bin_name = env!("CARGO_PKG_NAME");
-        generate(shell, &mut cmd, bin_name, &mut stdout());
-        return Ok(());
+        // clap_complete panics on write errors. Handle the actual I/O here.
+        let mut script = Vec::new();
+        generate(shell, &mut cmd, bin_name, &mut script);
+        return stdout().write_all(&script);
     }
 
     let input_file = args
