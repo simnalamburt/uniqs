@@ -7,6 +7,7 @@ use std::io::{BufRead, BufReader, IsTerminal, Result, Write, stdin, stdout};
 use clap::{CommandFactory, Parser, Subcommand, builder::ValueHint};
 use clap_complete::{Shell, generate};
 use indexmap::IndexMap;
+use same_file::Handle;
 
 /// uniq(1) alternative with streaming support
 ///
@@ -53,16 +54,40 @@ fn main() -> Result<()> {
         return Ok(());
     }
 
-    let mut input: Box<dyn BufRead> = match args.input {
-        Some(path) if path != "-" => Box::new(BufReader::new(File::open(path)?)),
-        _ => Box::new(stdin().lock()),
-    };
+    let input_file = args
+        .input
+        .filter(|path| path != "-")
+        .map(File::open)
+        .transpose()?;
 
     trait WriteAndIsTerminal: Write + IsTerminal {}
     impl<T: Write + IsTerminal> WriteAndIsTerminal for T {}
     let mut output: Box<dyn WriteAndIsTerminal> = match args.output {
-        Some(path) => Box::new(File::create(path)?),
+        Some(path) => {
+            let file = File::options()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .open(path)?;
+            if file.metadata()?.is_file() {
+                // Compare open handles before truncating, including aliases and redirected stdin.
+                let input = match &input_file {
+                    Some(file) => Handle::from_file(file.try_clone()?)?,
+                    None => Handle::stdin()?,
+                };
+                if input == Handle::from_file(file.try_clone()?)? {
+                    return Err(std::io::Error::other("input and output are the same file"));
+                }
+                file.set_len(0)?;
+            }
+            Box::new(file)
+        }
         _ => Box::new(stdout().lock()),
+    };
+
+    let mut input: Box<dyn BufRead> = match input_file {
+        Some(file) => Box::new(BufReader::new(file)),
+        None => Box::new(stdin().lock()),
     };
 
     match (args.count, output.is_terminal()) {
