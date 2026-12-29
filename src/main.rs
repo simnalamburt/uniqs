@@ -166,16 +166,24 @@ fn count_interactive(input: &mut dyn BufRead, output: impl Write + Send + 'stati
     let restored = restore(&mut *output);
     let map = result?;
     restored?;
-    for (line, count) in map {
-        writeln!(output, "{count:>7} {line}")?;
-    }
-    Ok(())
+    write_counts(map, &mut *output)
 }
 
-fn render_counts(
+type Counts = IndexMap<String, u64>;
+
+fn collect_counts(
     input: &mut dyn BufRead,
-    terminal: &Mutex<impl Write>,
-) -> Result<IndexMap<String, u64>> {
+    mut on_change: impl FnMut(&Counts) -> Result<()>,
+) -> Result<Counts> {
+    let mut map = Counts::new();
+    for line in input.lines() {
+        *map.entry(line?).or_default() += 1;
+        on_change(&map)?;
+    }
+    Ok(map)
+}
+
+fn render_counts(input: &mut dyn BufRead, terminal: &Mutex<impl Write>) -> Result<Counts> {
     use std::time::{Duration, Instant};
 
     use crossterm::{
@@ -189,27 +197,12 @@ fn render_counts(
         crossterm::execute!(output, EnterAlternateScreen, DisableLineWrap)?;
     }
 
-    // line -> count of occurrences
-    let mut map = IndexMap::new();
-
     let mut last_rendered_time = Instant::now();
     let mut last_dimensions = None;
     let mut rendered = Vec::new();
     let inverse_fps = Duration::from_millis(33); // 30 FPS
 
-    for line in input.lines() {
-        use indexmap::map::Entry;
-        match map.entry(line?) {
-            Entry::Vacant(e) => {
-                e.insert(1);
-            }
-            Entry::Occupied(mut e) => {
-                let slot = e.get_mut();
-                let count = *slot + 1;
-                *slot = count;
-            }
-        }
-
+    collect_counts(input, |map| {
         let now = Instant::now();
         if now - last_rendered_time > inverse_fps {
             let mut output = terminal.lock().unwrap();
@@ -236,27 +229,15 @@ fn render_counts(
             last_rendered_time = now;
             output.flush()?;
         }
-    }
-
-    Ok(map)
+        Ok(())
+    })
 }
 
 fn count(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<()> {
-    // line -> count of occurrences
-    let mut map = IndexMap::new();
+    write_counts(collect_counts(input, |_| Ok(()))?, output)
+}
 
-    for line in input.lines() {
-        use indexmap::map::Entry;
-        match map.entry(line?) {
-            Entry::Occupied(mut e) => {
-                *e.get_mut() += 1u64;
-            }
-            Entry::Vacant(e) => {
-                e.insert(1u64);
-            }
-        }
-    }
-
+fn write_counts(map: Counts, output: &mut dyn Write) -> Result<()> {
     for (line, count) in map {
         writeln!(output, "{count:>7} {line}")?;
     }
