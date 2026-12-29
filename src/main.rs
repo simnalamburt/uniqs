@@ -173,7 +173,7 @@ fn render_counts(
         QueueableCommand,
         cursor::MoveTo,
         style::Print,
-        terminal::{DisableLineWrap, EnterAlternateScreen, size},
+        terminal::{Clear, ClearType, DisableLineWrap, EnterAlternateScreen, size},
     };
 
     {
@@ -185,7 +185,8 @@ fn render_counts(
     let mut map = IndexMap::new();
 
     let mut last_rendered_time = Instant::now();
-    let mut last_rendered_size = 0;
+    let mut last_dimensions = None;
+    let mut rendered_rows = 0;
     let inverse_fps = Duration::from_millis(33); // 30 FPS
 
     for line in input.lines() {
@@ -204,23 +205,25 @@ fn render_counts(
         let now = Instant::now();
         if now - last_rendered_time > inverse_fps {
             let mut output = terminal.lock().unwrap();
-            for (row, (key, count)) in map.iter().enumerate() {
-                // Do nothing if screen is not big enough for this print()
-                if row >= size()?.1 as usize {
-                    break;
-                }
-
-                output.queue(MoveTo(0, row as u16))?.queue(Print(
-                    if row >= last_rendered_size {
+            let dimensions = size()?;
+            if last_dimensions != Some(dimensions) {
+                output.queue(Clear(ClearType::All))?;
+                rendered_rows = 0;
+                last_dimensions = Some(dimensions);
+            }
+            let visible = map.len().min(usize::from(dimensions.1));
+            for (row, (key, count)) in map.iter().take(visible).enumerate() {
+                output
+                    .queue(MoveTo(0, row as u16))?
+                    .queue(Print(if row >= rendered_rows {
                         format!("{count:>7} {key}")
                     } else {
                         format!("{count:>7}")
-                    },
-                ))?;
+                    }))?;
             }
 
             last_rendered_time = now;
-            last_rendered_size = map.len();
+            rendered_rows = visible;
             output.flush()?;
         }
     }
