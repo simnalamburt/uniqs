@@ -3,10 +3,15 @@ uniqs
 [`uniq(1)`] alternative with streaming support.
 
 ```console
-$ uniq -h
+$ uniqs -h
 uniq(1) alternative with streaming support
 
 Usage: uniqs [OPTIONS] [INPUT] [OUTPUT]
+       uniqs <COMMAND>
+
+Commands:
+  completion  Generate shell completion script for specified shell
+  help        Print this message or the help of the given subcommand(s)
 
 Arguments:
   [INPUT]   Path of the input file (default: stdin)
