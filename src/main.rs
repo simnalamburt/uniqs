@@ -181,7 +181,6 @@ fn render_counts(
     use crossterm::{
         QueueableCommand,
         cursor::MoveTo,
-        style::Print,
         terminal::{Clear, ClearType, DisableLineWrap, EnterAlternateScreen, size},
     };
 
@@ -195,7 +194,7 @@ fn render_counts(
 
     let mut last_rendered_time = Instant::now();
     let mut last_dimensions = None;
-    let mut rendered_rows = 0;
+    let mut rendered = Vec::new();
     let inverse_fps = Duration::from_millis(33); // 30 FPS
 
     for line in input.lines() {
@@ -217,22 +216,24 @@ fn render_counts(
             let dimensions = size()?;
             if last_dimensions != Some(dimensions) {
                 output.queue(Clear(ClearType::All))?;
-                rendered_rows = 0;
+                rendered.clear();
                 last_dimensions = Some(dimensions);
             }
             let visible = map.len().min(usize::from(dimensions.1));
+            rendered.resize(visible, 0);
             for (row, (key, count)) in map.iter().take(visible).enumerate() {
-                output.queue(MoveTo(0, row as u16))?.queue(Print(
-                    if row >= rendered_rows || *count >= 10_000_000 {
-                        format!("{count:>7} {key}")
-                    } else {
-                        format!("{count:>7}")
-                    },
-                ))?;
+                if rendered[row] == *count {
+                    continue;
+                }
+                output.queue(MoveTo(0, row as u16))?;
+                write!(output, "{count:>7}")?;
+                if rendered[row] == 0 || *count >= 10_000_000 {
+                    write!(output, " {key}")?;
+                }
+                rendered[row] = *count;
             }
 
             last_rendered_time = now;
-            rendered_rows = visible;
             output.flush()?;
         }
     }
