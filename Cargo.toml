@@ -32,5 +32,11 @@ crossterm = "0.29.0"
 indexmap = "2"
 same-file = "1"
 
+[target.'cfg(unix)'.dependencies]
+signal-hook = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+ctrlc = "3.5"
+
 [dev-dependencies]
 tempfile = "3"

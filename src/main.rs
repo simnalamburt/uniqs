@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader, IsTerminal, Result, Write, stdin, stdout};
+use std::sync::{Arc, Mutex};
 
 use clap::{CommandFactory, Parser, Subcommand, builder::ValueHint};
 use clap_complete::{Shell, generate};
@@ -60,9 +61,7 @@ fn main() -> Result<()> {
         .map(File::open)
         .transpose()?;
 
-    trait WriteAndIsTerminal: Write + IsTerminal {}
-    impl<T: Write + IsTerminal> WriteAndIsTerminal for T {}
-    let mut output: Box<dyn WriteAndIsTerminal> = match args.output {
+    let output_file = match args.output {
         Some(path) => {
             let file = File::options()
                 .write(true)
@@ -80,9 +79,9 @@ fn main() -> Result<()> {
                 }
                 file.set_len(0)?;
             }
-            Box::new(file)
+            Some(file)
         }
-        _ => Box::new(stdout().lock()),
+        None => None,
     };
 
     let mut input: Box<dyn BufRead> = match input_file {
@@ -90,10 +89,20 @@ fn main() -> Result<()> {
         None => Box::new(stdin().lock()),
     };
 
-    match (args.count, output.is_terminal()) {
-        (false, _) => program(&mut input, &mut output),
-        (true, true) => count_interactive(&mut input, &mut output),
-        (true, false) => count(&mut input, &mut output),
+    let mut output: Box<dyn Write> = match output_file {
+        Some(file) if args.count && file.is_terminal() => {
+            return count_interactive(&mut input, file);
+        }
+        Some(file) => Box::new(file),
+        None if args.count && stdout().is_terminal() => {
+            return count_interactive(&mut input, stdout());
+        }
+        None => Box::new(stdout().lock()),
+    };
+    if args.count {
+        count(&mut input, &mut output)
+    } else {
+        program(&mut input, &mut output)
     }
 }
 
@@ -115,17 +124,62 @@ fn program(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<()> {
     Ok(())
 }
 
-fn count_interactive(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<()> {
+fn restore(output: &mut impl Write) -> Result<()> {
+    use crossterm::terminal::{EnableLineWrap, LeaveAlternateScreen};
+    crossterm::execute!(output, EnableLineWrap, LeaveAlternateScreen)
+}
+
+fn count_interactive(input: &mut dyn BufRead, output: impl Write + Send + 'static) -> Result<()> {
+    let output = Arc::new(Mutex::new(output));
+    // Keep the terminal unlocked while waiting for the next input line.
+    let terminal = Arc::downgrade(&output);
+    let interrupt = move || {
+        if let Some(output) = terminal.upgrade() {
+            let _ = restore(&mut *output.lock().unwrap());
+        }
+        std::process::exit(130);
+    };
+    #[cfg(unix)]
+    {
+        use signal_hook::{consts::SIGINT, iterator::Signals};
+        let mut signals = Signals::new([SIGINT])?;
+        std::thread::Builder::new().spawn(move || {
+            if signals.forever().next().is_some() {
+                interrupt();
+            }
+        })?;
+    }
+    #[cfg(windows)]
+    ctrlc::set_handler(interrupt).map_err(std::io::Error::other)?;
+
+    let result = render_counts(input, &output);
+    let mut output = output.lock().unwrap();
+    let restored = restore(&mut *output);
+    let map = result?;
+    restored?;
+    for (line, count) in map {
+        writeln!(output, "{count:>7} {line}")?;
+    }
+    Ok(())
+}
+
+fn render_counts(
+    input: &mut dyn BufRead,
+    terminal: &Mutex<impl Write>,
+) -> Result<IndexMap<String, i32>> {
     use std::time::{Duration, Instant};
 
     use crossterm::{
         QueueableCommand,
         cursor::MoveTo,
         style::Print,
-        terminal::{DisableLineWrap, EnterAlternateScreen, LeaveAlternateScreen, size},
+        terminal::{DisableLineWrap, EnterAlternateScreen, size},
     };
 
-    output.queue(EnterAlternateScreen)?.queue(DisableLineWrap)?;
+    {
+        let mut output = terminal.lock().unwrap();
+        crossterm::execute!(output, EnterAlternateScreen, DisableLineWrap)?;
+    }
 
     // line -> count of occurrences
     let mut map = IndexMap::new();
@@ -149,6 +203,7 @@ fn count_interactive(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<
 
         let now = Instant::now();
         if now - last_rendered_time > inverse_fps {
+            let mut output = terminal.lock().unwrap();
             for (row, (key, count)) in map.iter().enumerate() {
                 // Do nothing if screen is not big enough for this print()
                 if row >= size()?.1 as usize {
@@ -170,12 +225,7 @@ fn count_interactive(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<
         }
     }
 
-    output.queue(LeaveAlternateScreen)?;
-    for (line, count) in map {
-        writeln!(output, "{count:>7} {line}")?;
-    }
-
-    Ok(())
+    Ok(map)
 }
 
 fn count(input: &mut dyn BufRead, output: &mut dyn Write) -> Result<()> {
